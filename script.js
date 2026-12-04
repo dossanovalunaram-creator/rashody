@@ -1225,6 +1225,9 @@ function deleteExpense(expense) {
     return;
   }
 
+  formMessage.textContent = "";
+  formMessage.classList.remove("is-error");
+
   const nextExpenses = expenses.filter((item) => item !== expense);
 
   if (!saveExpenses(nextExpenses)) {
