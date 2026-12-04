@@ -90,6 +90,7 @@ let expenses = loadExpenses();
 let budget = loadBudget();
 let goals = loadGoals();
 let goalItemCounter = 0;
+const openGoalHistories = new Set();
 let activePeriod = "all";
 
 dateInput.value = toDateInputValue(new Date());
@@ -643,8 +644,76 @@ function createGoalItem(goal) {
     item.append(createGoalPlan(goal, remainingCents));
   }
 
-  item.append(createGoalOperationForm(goal));
+  item.append(createGoalOperationForm(goal), createGoalHistory(goal));
   return item;
+}
+
+function createGoalHistory(goal) {
+  const history = document.createElement("details");
+  history.className = "goal-history";
+  history.open = openGoalHistories.has(goal.id);
+  history.addEventListener("toggle", () => {
+    if (history.open) {
+      openGoalHistories.add(goal.id);
+    } else {
+      openGoalHistories.delete(goal.id);
+    }
+  });
+
+  const summary = document.createElement("summary");
+  summary.textContent = `История (${goal.operations.length})`;
+  history.append(summary);
+
+  if (goal.operations.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "goal-history__empty";
+    empty.textContent = "Операций пока нет";
+    history.append(empty);
+    return history;
+  }
+
+  const list = document.createElement("ul");
+  list.className = "goal-history__list";
+  const operations = [...goal.operations].sort((first, second) => {
+    if (first.date !== second.date) {
+      return first.date < second.date ? 1 : -1;
+    }
+
+    return second.createdAt - first.createdAt;
+  });
+
+  for (const operation of operations) {
+    const isWithdraw = operation.type === "withdraw";
+    const row = document.createElement("li");
+    row.className = `goal-history__item goal-history__item--${operation.type}`;
+
+    const date = document.createElement("time");
+    date.className = "goal-history__date";
+    date.dateTime = operation.date;
+    date.textContent = formatDate(operation.date);
+
+    const type = document.createElement("span");
+    type.className = "goal-history__type";
+    type.textContent = isWithdraw ? "Снятие" : "Пополнение";
+
+    const amount = document.createElement("strong");
+    amount.className = "goal-history__amount";
+    amount.textContent = `${isWithdraw ? "−" : "+"}${formatAmount(operation.amountCents)} ₸`;
+
+    row.append(date, type, amount);
+
+    if (operation.comment) {
+      const comment = document.createElement("span");
+      comment.className = "goal-history__comment";
+      comment.textContent = operation.comment;
+      row.append(comment);
+    }
+
+    list.append(row);
+  }
+
+  history.append(list);
+  return history;
 }
 
 function createGoalPlan(goal, remainingCents) {

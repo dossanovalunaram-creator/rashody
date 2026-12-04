@@ -1346,6 +1346,89 @@ select[aria-invalid="true"] {
   background: #f1f7f5;
 }
 
+.goal-history {
+  margin-top: 14px;
+  border-top: 1px solid #e7ebee;
+}
+
+.goal-history summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 4px;
+  border-radius: 10px;
+  color: #1f5e4e;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.goal-history summary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(38, 113, 94, 0.18);
+}
+
+.goal-history__empty {
+  margin: 6px 0 0;
+  padding: 12px;
+  border: 1px dashed #ccd4d9;
+  border-radius: 12px;
+  color: #66727b;
+  text-align: center;
+}
+
+.goal-history__list {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goal-history__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border: 1px solid #e0e5e8;
+  border-radius: 12px;
+  background: #f8faf9;
+  font-size: 0.9rem;
+}
+
+.goal-history__date {
+  color: #5f6b76;
+}
+
+.goal-history__amount {
+  white-space: nowrap;
+}
+
+.goal-history__item--deposit .goal-history__amount {
+  color: #1f5e4e;
+}
+
+.goal-history__item--withdraw .goal-history__amount {
+  color: #8f2d24;
+}
+
+.goal-history__comment {
+  grid-column: 1 / -1;
+  color: #5f6b76;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  .goal-history__item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .goal-history__date {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 620px) {
   .goal-operation__grid {
     grid-template-columns: 1fr;
