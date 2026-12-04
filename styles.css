@@ -1346,6 +1346,72 @@ select[aria-invalid="true"] {
   background: #f1f7f5;
 }
 
+.goals__list-message {
+  margin: 18px 0 0;
+}
+
+.goals__list-message:empty {
+  display: none;
+}
+
+.goals__list-message:focus {
+  outline: none;
+}
+
+.goals .goals__list-message.is-error {
+  color: #b42318;
+}
+
+.goal-edit {
+  padding-top: 12px;
+  border-top: 1px solid #e7ebee;
+}
+
+.goal-edit .form-message {
+  margin: 4px 0 10px;
+}
+
+.goal-edit .form-message.is-error {
+  color: #b42318;
+}
+
+.goal-item.is-editing {
+  border-top-color: #c47a16;
+}
+
+.goal-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e7ebee;
+}
+
+.goal-item__edit,
+.goal-item__delete {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #bdc7ce;
+  border-radius: 10px;
+  background: #fff;
+  color: #27343d;
+  font-weight: 700;
+}
+
+.goal-item__edit:hover {
+  background: #f1f7f5;
+}
+
+.goal-item__delete {
+  border-color: #e8b7b1;
+  color: #8f2d24;
+}
+
+.goal-item__delete:hover {
+  background: #fff4f2;
+}
+
 .goal-history {
   margin-top: 14px;
   border-top: 1px solid #e7ebee;

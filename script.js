@@ -85,12 +85,14 @@ const goalDeadlineInput = document.querySelector("#goal-deadline");
 const goalMessage = document.querySelector("#goal-message");
 const goalList = document.querySelector("#goal-list");
 const goalEmpty = document.querySelector("#goal-empty");
+const goalListMessage = document.querySelector("#goal-list-message");
 
 let expenses = loadExpenses();
 let budget = loadBudget();
 let goals = loadGoals();
 let goalItemCounter = 0;
 const openGoalHistories = new Set();
+let editingGoalId = null;
 let activePeriod = "all";
 
 dateInput.value = toDateInputValue(new Date());
@@ -111,30 +113,19 @@ goalForm.addEventListener("submit", (event) => {
   event.preventDefault();
   clearGoalErrors();
 
-  const name = goalNameInput.value.trim();
-  const targetCents = parseAmountToCents(goalTargetInput.value);
-  const deadline = goalDeadlineInput.value;
+  const { name, targetCents, deadline, errors } = validateGoalFields(
+    goalNameInput.value,
+    goalTargetInput.value,
+    goalDeadlineInput.value
+  );
+  const inputs = { name: goalNameInput, target: goalTargetInput, deadline: goalDeadlineInput };
   let firstInvalidField = null;
 
-  if (name.length === 0) {
-    showError(goalNameInput, "Введите название цели.");
-    firstInvalidField = goalNameInput;
-  } else if (name.length > GOAL_NAME_MAX_LENGTH) {
-    showError(goalNameInput, `Название — не длиннее ${GOAL_NAME_MAX_LENGTH} символов.`);
-    firstInvalidField = goalNameInput;
-  }
-
-  if (targetCents === null) {
-    showError(goalTargetInput, "Введите сумму больше нуля, не более двух знаков после запятой.");
-    firstInvalidField ||= goalTargetInput;
-  }
-
-  if (!isValidDateValue(deadline)) {
-    showError(goalDeadlineInput, "Укажите срок.");
-    firstInvalidField ||= goalDeadlineInput;
-  } else if (!isFutureDate(deadline)) {
-    showError(goalDeadlineInput, "Срок должен быть позже сегодняшнего дня.");
-    firstInvalidField ||= goalDeadlineInput;
+  for (const field of ["name", "target", "deadline"]) {
+    if (errors[field]) {
+      showError(inputs[field], errors[field]);
+      firstInvalidField ||= inputs[field];
+    }
   }
 
   if (firstInvalidField) {
@@ -560,6 +551,7 @@ function getCurrentMonthSpendingByCategory() {
 }
 
 function renderGoals() {
+  showGoalListMessage("");
   goalList.replaceChildren();
 
   for (const goal of goals) {
@@ -601,6 +593,12 @@ function createGoalItem(goal) {
   deadline.append("Срок: ", deadlineTime);
 
   header.append(title, deadline);
+
+  if (editingGoalId === goal.id) {
+    item.classList.add("is-editing");
+    item.append(header, createGoalEditForm(goal));
+    return item;
+  }
 
   const metrics = document.createElement("div");
   metrics.className = "goal-item__metrics";
@@ -644,8 +642,224 @@ function createGoalItem(goal) {
     item.append(createGoalPlan(goal, remainingCents));
   }
 
-  item.append(createGoalOperationForm(goal), createGoalHistory(goal));
+  item.append(createGoalOperationForm(goal), createGoalHistory(goal), createGoalActions(goal));
   return item;
+}
+
+function validateGoalFields(rawName, rawTarget, deadline) {
+  const name = rawName.trim();
+  const targetCents = parseAmountToCents(rawTarget);
+  const errors = {};
+
+  if (name.length === 0) {
+    errors.name = "Введите название цели.";
+  } else if (name.length > GOAL_NAME_MAX_LENGTH) {
+    errors.name = `Название — не длиннее ${GOAL_NAME_MAX_LENGTH} символов.`;
+  }
+
+  if (targetCents === null) {
+    errors.target = "Введите сумму больше нуля, не более двух знаков после запятой.";
+  }
+
+  if (!isValidDateValue(deadline)) {
+    errors.deadline = "Укажите срок.";
+  } else if (!isFutureDate(deadline)) {
+    errors.deadline = "Срок должен быть позже сегодняшнего дня.";
+  }
+
+  return { name, targetCents, deadline, errors };
+}
+
+function createGoalActions(goal) {
+  const actions = document.createElement("div");
+  actions.className = "goal-item__actions";
+
+  const editButton = document.createElement("button");
+  editButton.className = "goal-item__edit";
+  editButton.type = "button";
+  editButton.textContent = "Изменить";
+  editButton.setAttribute("aria-label", `Изменить цель «${goal.name}»`);
+  editButton.addEventListener("click", () => {
+    editingGoalId = goal.id;
+    goalListMessage.textContent = "";
+    goalListMessage.classList.remove("is-error");
+    renderGoals();
+    const editForm = findGoalItem(goal.id).querySelector(".goal-edit input");
+    editForm.focus();
+  });
+
+  const deleteButton = document.createElement("button");
+  deleteButton.className = "goal-item__delete";
+  deleteButton.type = "button";
+  deleteButton.textContent = "Удалить цель";
+  deleteButton.setAttribute("aria-label", `Удалить цель «${goal.name}»`);
+  deleteButton.addEventListener("click", () => deleteGoal(goal));
+
+  actions.append(editButton, deleteButton);
+  return actions;
+}
+
+function createGoalEditForm(goal) {
+  const idPrefix = `goal-edit-${goalItemCounter += 1}`;
+  const form = document.createElement("form");
+  form.className = "goal-edit";
+  form.noValidate = true;
+  form.setAttribute("aria-label", `Изменение цели «${goal.name}»`);
+
+  const grid = document.createElement("div");
+  grid.className = "goal-operation__grid";
+
+  const name = createGoalOperationField(idPrefix, "name", "Название");
+  name.field.classList.add("field--wide");
+  name.input.type = "text";
+  name.input.maxLength = GOAL_NAME_MAX_LENGTH;
+  name.input.autocomplete = "off";
+  name.input.value = goal.name;
+
+  const target = createGoalOperationField(idPrefix, "target", "Целевая сумма");
+  target.input.type = "text";
+  target.input.inputMode = "decimal";
+  target.input.autocomplete = "off";
+  target.input.value = formatAmountForInput(goal.targetCents);
+  const targetWrapper = document.createElement("div");
+  targetWrapper.className = "amount-field";
+  const currency = document.createElement("span");
+  currency.setAttribute("aria-hidden", "true");
+  currency.textContent = "₸";
+  target.input.replaceWith(targetWrapper);
+  targetWrapper.append(target.input, currency);
+
+  const deadline = createGoalOperationField(idPrefix, "deadline", "Срок");
+  deadline.input.type = "date";
+  deadline.input.min = toDateInputValue(addDays(startOfDay(new Date()), 1));
+  deadline.input.value = goal.deadline;
+
+  grid.append(name.field, target.field, deadline.field);
+
+  const message = document.createElement("p");
+  message.className = "form-message";
+  message.setAttribute("role", "status");
+  message.setAttribute("aria-live", "polite");
+
+  const actions = document.createElement("div");
+  actions.className = "goal-operation__actions";
+  const saveButton = document.createElement("button");
+  saveButton.className = "primary-button";
+  saveButton.type = "submit";
+  saveButton.textContent = "Сохранить";
+  const cancelButton = document.createElement("button");
+  cancelButton.className = "goal-operation__withdraw";
+  cancelButton.type = "button";
+  cancelButton.textContent = "Отмена";
+  actions.append(saveButton, cancelButton);
+
+  form.append(grid, message, actions);
+
+  cancelButton.addEventListener("click", () => {
+    editingGoalId = null;
+    renderGoals();
+    findGoalItem(goal.id).querySelector(".goal-item__edit").focus();
+  });
+
+  form.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      cancelButton.click();
+    }
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const parts = { name, target, deadline };
+    let firstInvalid = null;
+
+    message.textContent = "";
+    message.classList.remove("is-error");
+
+    for (const item of Object.values(parts)) {
+      item.input.removeAttribute("aria-invalid");
+      item.error.textContent = "";
+    }
+
+    const result = validateGoalFields(name.input.value, target.input.value, deadline.input.value);
+
+    for (const field of ["name", "target", "deadline"]) {
+      if (result.errors[field]) {
+        setFieldError(parts[field], result.errors[field]);
+        firstInvalid ||= parts[field].input;
+      }
+    }
+
+    if (firstInvalid) {
+      message.textContent = "Проверьте заполнение формы.";
+      message.classList.add("is-error");
+      firstInvalid.focus();
+      return;
+    }
+
+    const nextGoals = goals.map((item) => (
+      item.id === goal.id
+        ? { ...item, name: result.name, targetCents: result.targetCents, deadline: result.deadline }
+        : item
+    ));
+
+    if (!saveGoals(nextGoals)) {
+      message.textContent = "Цель не изменена. Разрешите браузеру хранить данные и попробуйте снова.";
+      message.classList.add("is-error");
+      return;
+    }
+
+    goals = nextGoals;
+    editingGoalId = null;
+    renderGoals();
+    showGoalListMessage("Цель изменена");
+    findGoalItem(goal.id).querySelector(".goal-item__edit").focus();
+  });
+
+  return form;
+}
+
+function deleteGoal(goal) {
+  const shouldDelete = window.confirm(`Удалить цель «${goal.name}» вместе со всей историей?`);
+
+  if (!shouldDelete) {
+    return;
+  }
+
+  const nextGoals = goals.filter((item) => item.id !== goal.id);
+
+  if (!saveGoals(nextGoals)) {
+    showGoalListMessage("Цель не удалена. Разрешите браузеру хранить данные и попробуйте снова.", true);
+    return;
+  }
+
+  goals = nextGoals;
+  openGoalHistories.delete(goal.id);
+
+  if (editingGoalId === goal.id) {
+    editingGoalId = null;
+  }
+
+  renderGoals();
+  showGoalListMessage("Цель удалена");
+  goalListMessage.focus();
+}
+
+function showGoalListMessage(text, isError = false) {
+  goalListMessage.textContent = text;
+  goalListMessage.classList.toggle("is-error", isError);
+}
+
+function findGoalItem(goalId) {
+  return Array.from(goalList.children).find((item) => item.dataset.goalId === goalId);
+}
+
+function formatAmountForInput(amountCents) {
+  const wholePart = Math.trunc(amountCents / 100);
+  const fractionPart = amountCents % 100;
+
+  return fractionPart === 0
+    ? String(wholePart)
+    : `${wholePart},${String(fractionPart).padStart(2, "0")}`;
 }
 
 function createGoalHistory(goal) {
