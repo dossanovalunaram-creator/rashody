@@ -1271,6 +1271,42 @@ select[aria-invalid="true"] {
   font-weight: 650;
 }
 
+.goal-item__plan {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f1f7f5;
+}
+
+.goal-item__plan p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  color: #48565f;
+  font-size: 0.9rem;
+}
+
+.goal-item__plan strong {
+  color: #164f40;
+  white-space: nowrap;
+}
+
+.goal-item__plan.is-overdue {
+  border: 1px solid #e8b7b1;
+  background: #fff4f2;
+}
+
+.goal-item__plan.is-overdue strong,
+.goal-item__plan .goal-item__overdue {
+  color: #8f2d24;
+  font-weight: 750;
+}
+
 .goal-operation {
   margin-top: 16px;
   padding-top: 14px;

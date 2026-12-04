@@ -637,8 +637,51 @@ function createGoalItem(goal) {
   progressLabel.className = "goal-item__progress-label";
   progressLabel.textContent = `Прогресс ${cappedPercent}%`;
 
-  item.append(header, metrics, progress, progressLabel, createGoalOperationForm(goal));
+  item.append(header, metrics, progress, progressLabel);
+
+  if (!isReached) {
+    item.append(createGoalPlan(goal, remainingCents));
+  }
+
+  item.append(createGoalOperationForm(goal));
   return item;
+}
+
+function createGoalPlan(goal, remainingCents) {
+  const plan = document.createElement("div");
+  plan.className = "goal-item__plan";
+  const daysLeft = getDaysUntil(goal.deadline);
+
+  if (daysLeft <= 0) {
+    plan.classList.add("is-overdue");
+    const status = document.createElement("p");
+    status.className = "goal-item__overdue";
+    status.textContent = "⚠ Срок прошёл";
+    plan.append(status);
+    return plan;
+  }
+
+  const weeksLeft = BigInt(Math.ceil(daysLeft / 7));
+  const monthsLeft = BigInt(Math.ceil(daysLeft / 30));
+
+  plan.append(
+    createGoalMetric("В неделю", divideRoundingUp(remainingCents, weeksLeft)),
+    createGoalMetric("В месяц", divideRoundingUp(remainingCents, monthsLeft))
+  );
+  return plan;
+}
+
+function getDaysUntil(dateValue) {
+  const date = parseLocalDate(dateValue);
+  const today = startOfDay(new Date());
+  const dateUtc = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+
+  return Math.round((dateUtc - todayUtc) / 86400000);
+}
+
+function divideRoundingUp(amountCents, parts) {
+  return (amountCents + parts - 1n) / parts;
 }
 
 function createGoalOperationForm(goal) {
