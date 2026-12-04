@@ -1139,6 +1139,138 @@ select[aria-invalid="true"] {
   color: #b42318;
 }
 
+.goals {
+  margin-top: 28px;
+}
+
+.goals__eyebrow {
+  margin: 0 0 5px;
+  color: #26715e;
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.goals__form {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #e0e5e8;
+  border-radius: 14px;
+  background: #f8faf9;
+}
+
+.goals__form h3 {
+  margin: 0;
+}
+
+.goals__form .form-grid {
+  margin-top: 14px;
+}
+
+.goals .form-message.is-error {
+  color: #b42318;
+}
+
+.goals__list {
+  display: grid;
+  gap: 14px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goals__empty {
+  margin: 22px 0 0;
+  padding: 16px;
+  border: 1px dashed #ccd4d9;
+  border-radius: 12px;
+  color: #66727b;
+  text-align: center;
+}
+
+.goal-item {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e0e5e8;
+  border-top: 4px solid #2f7d65;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.goal-item__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+
+.goal-item__title {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.goal-item__deadline {
+  margin: 0;
+  color: #5f6b76;
+  font-size: 0.86rem;
+}
+
+.goal-item__metrics {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #e7ebee;
+}
+
+.goal-item__metrics p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  color: #5f6b76;
+  font-size: 0.9rem;
+}
+
+.goal-item__metrics strong {
+  color: #27343d;
+  white-space: nowrap;
+}
+
+.goal-item__metrics .goal-item__status {
+  color: #1f5e4e;
+  font-weight: 750;
+}
+
+.goal-item__progress {
+  height: 10px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e8ecea;
+}
+
+.goal-item__progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #2f7d65;
+  transition: width 180ms ease;
+}
+
+.goal-item__progress-label {
+  margin: 6px 0 0;
+  color: #5f6b76;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
 .expenses-section {
   margin-top: 28px;
 }

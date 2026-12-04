@@ -2,6 +2,9 @@
 
 const STORAGE_KEY = "rashody.expenses.v1";
 const BUDGET_STORAGE_KEY = "rashody.budget.v1";
+const GOALS_STORAGE_KEY = "rashody.goals.v1";
+const GOAL_NAME_MAX_LENGTH = 60;
+const GOAL_COMMENT_MAX_LENGTH = 120;
 const CATEGORIES = new Set(["Еда", "Транспорт", "Дом", "Другое"]);
 const BUDGET_FIELDS = ["food", "transport", "home", "other"];
 const BUDGET_CATEGORIES = {
@@ -75,9 +78,17 @@ const categoryAnalytics = Object.fromEntries(BUDGET_FIELDS.map((field) => [
     bar: document.querySelector(`#analytics-${field}-bar`)
   }
 ]));
+const goalForm = document.querySelector("#goal-form");
+const goalNameInput = document.querySelector("#goal-name");
+const goalTargetInput = document.querySelector("#goal-target");
+const goalDeadlineInput = document.querySelector("#goal-deadline");
+const goalMessage = document.querySelector("#goal-message");
+const goalList = document.querySelector("#goal-list");
+const goalEmpty = document.querySelector("#goal-empty");
 
 let expenses = loadExpenses();
 let budget = loadBudget();
+let goals = loadGoals();
 let activePeriod = "all";
 
 dateInput.value = toDateInputValue(new Date());
@@ -91,6 +102,68 @@ fillBudgetForm();
 budgetSettings.open = !hasSavedBudget();
 renderBudgetTotal();
 render();
+goalDeadlineInput.min = toDateInputValue(addDays(startOfDay(new Date()), 1));
+renderGoals();
+
+goalForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  clearGoalErrors();
+
+  const name = goalNameInput.value.trim();
+  const targetCents = parseAmountToCents(goalTargetInput.value);
+  const deadline = goalDeadlineInput.value;
+  let firstInvalidField = null;
+
+  if (name.length === 0) {
+    showError(goalNameInput, "Введите название цели.");
+    firstInvalidField = goalNameInput;
+  } else if (name.length > GOAL_NAME_MAX_LENGTH) {
+    showError(goalNameInput, `Название — не длиннее ${GOAL_NAME_MAX_LENGTH} символов.`);
+    firstInvalidField = goalNameInput;
+  }
+
+  if (targetCents === null) {
+    showError(goalTargetInput, "Введите сумму больше нуля, не более двух знаков после запятой.");
+    firstInvalidField ||= goalTargetInput;
+  }
+
+  if (!isValidDateValue(deadline)) {
+    showError(goalDeadlineInput, "Укажите срок.");
+    firstInvalidField ||= goalDeadlineInput;
+  } else if (!isFutureDate(deadline)) {
+    showError(goalDeadlineInput, "Срок должен быть позже сегодняшнего дня.");
+    firstInvalidField ||= goalDeadlineInput;
+  }
+
+  if (firstInvalidField) {
+    goalMessage.textContent = "Проверьте заполнение формы.";
+    goalMessage.classList.add("is-error");
+    firstInvalidField.focus();
+    return;
+  }
+
+  const goal = {
+    id: createId(),
+    name,
+    targetCents,
+    deadline,
+    createdAt: Date.now(),
+    operations: []
+  };
+  const nextGoals = [goal, ...goals];
+
+  if (!saveGoals(nextGoals)) {
+    goalMessage.textContent = "Цель не сохранена. Разрешите браузеру хранить данные и попробуйте снова.";
+    goalMessage.classList.add("is-error");
+    return;
+  }
+
+  goals = nextGoals;
+  renderGoals();
+  goalForm.reset();
+  goalMessage.textContent = "Цель создана";
+  goalNameInput.focus();
+});
 
 budgetForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -484,6 +557,127 @@ function getCurrentMonthSpendingByCategory() {
   return spending;
 }
 
+function renderGoals() {
+  goalList.replaceChildren();
+
+  for (const goal of goals) {
+    goalList.append(createGoalItem(goal));
+  }
+
+  goalEmpty.hidden = goals.length > 0;
+  goalList.hidden = goals.length === 0;
+}
+
+function createGoalItem(goal) {
+  const targetCents = BigInt(goal.targetCents);
+  const savedCents = getGoalSavedCents(goal);
+  const remainingCents = targetCents - savedCents;
+  const isReached = remainingCents <= 0n;
+  const percent = savedCents > 0n ? (savedCents * 100n) / targetCents : 0n;
+  const cappedPercent = percent > 100n ? 100 : Number(percent);
+  const titleId = `goal-${goal.id}-title`;
+
+  const item = document.createElement("li");
+  item.className = "goal-item";
+  item.classList.toggle("is-reached", isReached);
+  item.setAttribute("aria-labelledby", titleId);
+
+  const header = document.createElement("div");
+  header.className = "goal-item__header";
+
+  const title = document.createElement("h3");
+  title.className = "goal-item__title";
+  title.id = titleId;
+  title.textContent = goal.name;
+
+  const deadline = document.createElement("p");
+  deadline.className = "goal-item__deadline";
+  const deadlineTime = document.createElement("time");
+  deadlineTime.dateTime = goal.deadline;
+  deadlineTime.textContent = formatDate(goal.deadline);
+  deadline.append("Срок: ", deadlineTime);
+
+  header.append(title, deadline);
+
+  const metrics = document.createElement("div");
+  metrics.className = "goal-item__metrics";
+  metrics.append(
+    createGoalMetric("Цель", targetCents),
+    createGoalMetric("Накоплено", savedCents)
+  );
+
+  if (isReached) {
+    const reached = document.createElement("p");
+    reached.className = "goal-item__status";
+    reached.textContent = "✓ Цель достигнута";
+    metrics.append(reached);
+
+    if (remainingCents < 0n) {
+      metrics.append(createGoalMetric("Сверх цели", -remainingCents));
+    }
+  } else {
+    metrics.append(createGoalMetric("Осталось", remainingCents));
+  }
+
+  const progress = document.createElement("div");
+  progress.className = "goal-item__progress";
+  progress.setAttribute("role", "progressbar");
+  progress.setAttribute("aria-label", `Прогресс цели «${goal.name}»`);
+  progress.setAttribute("aria-valuemin", "0");
+  progress.setAttribute("aria-valuemax", "100");
+  progress.setAttribute("aria-valuenow", String(cappedPercent));
+
+  const bar = document.createElement("span");
+  bar.style.width = `${cappedPercent}%`;
+  progress.append(bar);
+
+  const progressLabel = document.createElement("p");
+  progressLabel.className = "goal-item__progress-label";
+  progressLabel.textContent = `Прогресс ${percent}%`;
+
+  item.append(header, metrics, progress, progressLabel);
+  return item;
+}
+
+function createGoalMetric(label, amountCents) {
+  const row = document.createElement("p");
+  const name = document.createElement("span");
+  const value = document.createElement("strong");
+
+  name.textContent = label;
+  value.textContent = `${formatBigIntAmount(amountCents)} ₸`;
+  row.append(name, value);
+  return row;
+}
+
+function getGoalSavedCents(goal) {
+  return goal.operations.reduce((total, operation) => {
+    const amountCents = BigInt(operation.amountCents);
+    return operation.type === "withdraw" ? total - amountCents : total + amountCents;
+  }, 0n);
+}
+
+function isFutureDate(value) {
+  const date = parseLocalDate(value);
+  return date !== null && date > startOfDay(new Date());
+}
+
+function addDays(date, days) {
+  const nextDate = new Date(date);
+  nextDate.setDate(nextDate.getDate() + days);
+  return nextDate;
+}
+
+function clearGoalErrors() {
+  goalMessage.textContent = "";
+  goalMessage.classList.remove("is-error");
+
+  for (const input of [goalNameInput, goalTargetInput, goalDeadlineInput]) {
+    input.removeAttribute("aria-invalid");
+    document.querySelector(`#${input.id}-error`).textContent = "";
+  }
+}
+
 function renderList() {
   expenseList.replaceChildren();
   const visibleExpenses = expenses.filter(matchesActivePeriod);
@@ -750,6 +944,69 @@ function saveBudget(nextBudget = budget) {
     showStorageWarning();
     return false;
   }
+}
+
+function loadGoals() {
+  try {
+    const storedValue = localStorage.getItem(GOALS_STORAGE_KEY);
+
+    if (!storedValue) {
+      return [];
+    }
+
+    const parsedValue = JSON.parse(storedValue);
+
+    if (!Array.isArray(parsedValue)) {
+      return [];
+    }
+
+    return parsedValue.filter(isStoredGoal).map((goal) => ({
+      ...goal,
+      operations: goal.operations.filter(isStoredGoalOperation)
+    }));
+  } catch (error) {
+    showStorageWarning();
+    return [];
+  }
+}
+
+function saveGoals(nextGoals = goals) {
+  try {
+    localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(nextGoals));
+    return true;
+  } catch (error) {
+    showStorageWarning();
+    return false;
+  }
+}
+
+function isStoredGoal(goal) {
+  return Boolean(
+    goal &&
+    typeof goal.id === "string" &&
+    typeof goal.name === "string" &&
+    goal.name.trim().length > 0 &&
+    goal.name.length <= GOAL_NAME_MAX_LENGTH &&
+    Number.isSafeInteger(goal.targetCents) &&
+    goal.targetCents > 0 &&
+    isValidDateValue(goal.deadline) &&
+    Number.isFinite(goal.createdAt) &&
+    Array.isArray(goal.operations)
+  );
+}
+
+function isStoredGoalOperation(operation) {
+  return Boolean(
+    operation &&
+    typeof operation.id === "string" &&
+    (operation.type === "deposit" || operation.type === "withdraw") &&
+    Number.isSafeInteger(operation.amountCents) &&
+    operation.amountCents > 0 &&
+    isValidDateValue(operation.date) &&
+    typeof operation.comment === "string" &&
+    operation.comment.length <= GOAL_COMMENT_MAX_LENGTH &&
+    Number.isFinite(operation.createdAt)
+  );
 }
 
 function isStoredBudget(value) {
