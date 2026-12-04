@@ -1271,6 +1271,51 @@ select[aria-invalid="true"] {
   font-weight: 650;
 }
 
+.goal-operation {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e7ebee;
+}
+
+.goal-operation__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 14px;
+}
+
+.goal-operation .form-message {
+  margin: 4px 0 10px;
+}
+
+.goal-operation .form-message.is-error {
+  color: #b42318;
+}
+
+.goal-operation__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.goal-operation__withdraw {
+  min-height: 48px;
+  border: 1px solid #26715e;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f5e4e;
+  font-weight: 750;
+}
+
+.goal-operation__withdraw:hover {
+  background: #f1f7f5;
+}
+
+@media (max-width: 620px) {
+  .goal-operation__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .expenses-section {
   margin-top: 28px;
 }

@@ -89,6 +89,7 @@ const goalEmpty = document.querySelector("#goal-empty");
 let expenses = loadExpenses();
 let budget = loadBudget();
 let goals = loadGoals();
+let goalItemCounter = 0;
 let activePeriod = "all";
 
 dateInput.value = toDateInputValue(new Date());
@@ -581,6 +582,7 @@ function createGoalItem(goal) {
   item.className = "goal-item";
   item.classList.toggle("is-reached", isReached);
   item.setAttribute("aria-labelledby", titleId);
+  item.dataset.goalId = goal.id;
 
   const header = document.createElement("div");
   header.className = "goal-item__header";
@@ -633,10 +635,169 @@ function createGoalItem(goal) {
 
   const progressLabel = document.createElement("p");
   progressLabel.className = "goal-item__progress-label";
-  progressLabel.textContent = `Прогресс ${percent}%`;
+  progressLabel.textContent = `Прогресс ${cappedPercent}%`;
 
-  item.append(header, metrics, progress, progressLabel);
+  item.append(header, metrics, progress, progressLabel, createGoalOperationForm(goal));
   return item;
+}
+
+function createGoalOperationForm(goal) {
+  const idPrefix = `goal-op-${goalItemCounter += 1}`;
+  const form = document.createElement("form");
+  form.className = "goal-operation";
+  form.noValidate = true;
+  form.setAttribute("aria-label", `Операция по цели «${goal.name}»`);
+
+  const grid = document.createElement("div");
+  grid.className = "goal-operation__grid";
+
+  const amount = createGoalOperationField(idPrefix, "amount", "Сумма");
+  amount.input.type = "text";
+  amount.input.inputMode = "decimal";
+  amount.input.autocomplete = "off";
+  amount.input.placeholder = "0,00";
+  const amountWrapper = document.createElement("div");
+  amountWrapper.className = "amount-field";
+  const currency = document.createElement("span");
+  currency.setAttribute("aria-hidden", "true");
+  currency.textContent = "₸";
+  amount.input.replaceWith(amountWrapper);
+  amountWrapper.append(amount.input, currency);
+
+  const date = createGoalOperationField(idPrefix, "date", "Дата");
+  date.input.type = "date";
+  date.input.value = toDateInputValue(new Date());
+
+  const comment = createGoalOperationField(idPrefix, "comment", "Комментарий");
+  comment.field.classList.add("field--wide");
+  comment.input.type = "text";
+  comment.input.maxLength = GOAL_COMMENT_MAX_LENGTH;
+  comment.input.autocomplete = "off";
+  comment.input.placeholder = "Необязательно";
+
+  grid.append(amount.field, date.field, comment.field);
+
+  const message = document.createElement("p");
+  message.className = "form-message goal-operation__message";
+  message.setAttribute("role", "status");
+  message.setAttribute("aria-live", "polite");
+
+  const actions = document.createElement("div");
+  actions.className = "goal-operation__actions";
+  const depositButton = document.createElement("button");
+  depositButton.className = "primary-button";
+  depositButton.type = "submit";
+  depositButton.value = "deposit";
+  depositButton.textContent = "Пополнить";
+  const withdrawButton = document.createElement("button");
+  withdrawButton.className = "goal-operation__withdraw";
+  withdrawButton.type = "submit";
+  withdrawButton.value = "withdraw";
+  withdrawButton.textContent = "Снять";
+  actions.append(depositButton, withdrawButton);
+
+  form.append(grid, message, actions);
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const type = event.submitter && event.submitter.value === "withdraw" ? "withdraw" : "deposit";
+    const fields = [amount, date, comment];
+
+    message.textContent = "";
+    message.classList.remove("is-error");
+    for (const item of fields) {
+      item.input.removeAttribute("aria-invalid");
+      item.error.textContent = "";
+    }
+
+    const amountCents = parseAmountToCents(amount.input.value);
+    const dateValue = date.input.value;
+    const commentValue = comment.input.value.trim();
+    let firstInvalid = null;
+
+    if (amountCents === null) {
+      setFieldError(amount, "Введите сумму больше нуля, не более двух знаков после запятой.");
+      firstInvalid = amount.input;
+    } else if (type === "withdraw" && BigInt(amountCents) > getGoalSavedCents(goal)) {
+      setFieldError(amount, "Нельзя снять больше, чем накоплено.");
+      firstInvalid = amount.input;
+    }
+
+    if (!isValidDateValue(dateValue)) {
+      setFieldError(date, "Укажите корректную дату.");
+      firstInvalid ||= date.input;
+    }
+
+    if (commentValue.length > GOAL_COMMENT_MAX_LENGTH) {
+      setFieldError(comment, `Комментарий — не длиннее ${GOAL_COMMENT_MAX_LENGTH} символов.`);
+      firstInvalid ||= comment.input;
+    }
+
+    if (firstInvalid) {
+      message.textContent = "Операция не сохранена.";
+      message.classList.add("is-error");
+      firstInvalid.focus();
+      return;
+    }
+
+    const operation = {
+      id: createId(),
+      type,
+      amountCents,
+      date: dateValue,
+      comment: commentValue,
+      createdAt: Date.now()
+    };
+    const nextGoals = goals.map((item) => (
+      item.id === goal.id
+        ? { ...item, operations: [...item.operations, operation] }
+        : item
+    ));
+
+    if (!saveGoals(nextGoals)) {
+      message.textContent = "Операция не сохранена. Разрешите браузеру хранить данные и попробуйте снова.";
+      message.classList.add("is-error");
+      return;
+    }
+
+    goals = nextGoals;
+    renderGoals();
+
+    const updatedItem = Array.from(goalList.children).find((item) => item.dataset.goalId === goal.id);
+
+    if (updatedItem) {
+      updatedItem.querySelector(".goal-operation__message").textContent = type === "withdraw"
+        ? "Снятие сохранено"
+        : "Пополнение сохранено";
+      updatedItem.querySelector(".goal-operation input").focus();
+    }
+  });
+
+  return form;
+}
+
+function createGoalOperationField(idPrefix, name, labelText) {
+  const field = document.createElement("div");
+  field.className = "field";
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  const error = document.createElement("p");
+
+  input.id = `${idPrefix}-${name}`;
+  input.name = name;
+  error.id = `${input.id}-error`;
+  error.className = "field-error";
+  input.setAttribute("aria-describedby", error.id);
+  label.htmlFor = input.id;
+  label.textContent = labelText;
+  field.append(label, input, error);
+
+  return { field, input, error };
+}
+
+function setFieldError(fieldParts, text) {
+  fieldParts.input.setAttribute("aria-invalid", "true");
+  fieldParts.error.textContent = text;
 }
 
 function createGoalMetric(label, amountCents) {
