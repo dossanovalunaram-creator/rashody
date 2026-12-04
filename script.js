@@ -170,7 +170,7 @@ budgetForm.addEventListener("submit", (event) => {
     const amountCents = parseAmountToCents(input.value);
 
     if (amountCents === null) {
-      showError(input, "Введите сумму больше нуля, не более двух знаков после запятой.");
+      showError(input, getAmountError(input.value));
       firstInvalidField ||= input;
       continue;
     }
@@ -210,7 +210,7 @@ form.addEventListener("submit", (event) => {
   let firstInvalidField = null;
 
   if (amountCents === null) {
-    showError(amountInput, "Введите сумму больше нуля, не более двух знаков после запятой.");
+    showError(amountInput, getAmountError(amountInput.value));
     firstInvalidField = amountInput;
   }
 
@@ -691,7 +691,7 @@ function validateGoalFields(rawName, rawTarget, deadline) {
   }
 
   if (targetCents === null) {
-    errors.target = "Введите сумму больше нуля, не более двух знаков после запятой.";
+    errors.target = getAmountError(rawTarget);
   }
 
   if (!isValidDateValue(deadline)) {
@@ -1075,7 +1075,7 @@ function createGoalOperationForm(goal) {
     let firstInvalid = null;
 
     if (amountCents === null) {
-      setFieldError(amount, "Введите сумму больше нуля, не более двух знаков после запятой.");
+      setFieldError(amount, getAmountError(amount.input.value));
       firstInvalid = amount.input;
     } else if (type === "withdraw" && BigInt(amountCents) > getGoalSavedCents(goal)) {
       setFieldError(amount, "Нельзя снять больше, чем накоплено.");
@@ -1312,6 +1312,15 @@ function parseAmountToCents(rawValue) {
   const cents = Number(wholePart) * 100 + Number(fractionPart.padEnd(2, "0"));
 
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+}
+
+function getAmountError(rawValue) {
+  const normalized = rawValue.trim().replace(",", ".");
+  const isTooLarge = /^\d+(?:\.\d{1,2})?$/.test(normalized) && /[1-9]/.test(normalized);
+
+  return isTooLarge
+    ? `Сумма слишком большая: не больше ${formatBigIntAmount(BigInt(Number.MAX_SAFE_INTEGER))} ₸.`
+    : "Введите сумму больше нуля, не более двух знаков после запятой.";
 }
 
 function formatAmount(amountCents) {
