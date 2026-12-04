@@ -551,15 +551,48 @@ function getCurrentMonthSpendingByCategory() {
 }
 
 function renderGoals() {
+  const drafts = collectGoalDrafts();
   showGoalListMessage("");
   goalList.replaceChildren();
 
   for (const goal of goals) {
-    goalList.append(createGoalItem(goal));
+    const item = createGoalItem(goal);
+    restoreGoalDraft(item, drafts.get(goal.id));
+    goalList.append(item);
   }
 
   goalEmpty.hidden = goals.length > 0;
   goalList.hidden = goals.length === 0;
+}
+
+function collectGoalDrafts() {
+  const drafts = new Map();
+
+  for (const item of goalList.children) {
+    const values = {};
+
+    for (const input of item.querySelectorAll("form input")) {
+      values[`${input.form.className}:${input.name}`] = input.value;
+    }
+
+    drafts.set(item.dataset.goalId, values);
+  }
+
+  return drafts;
+}
+
+function restoreGoalDraft(item, values) {
+  if (!values) {
+    return;
+  }
+
+  for (const input of item.querySelectorAll("form input")) {
+    const key = `${input.form.className}:${input.name}`;
+
+    if (key in values) {
+      input.value = values[key];
+    }
+  }
 }
 
 function createGoalItem(goal) {
@@ -1087,6 +1120,9 @@ function createGoalOperationForm(goal) {
     }
 
     goals = nextGoals;
+    amount.input.value = "";
+    date.input.value = toDateInputValue(new Date());
+    comment.input.value = "";
     renderGoals();
 
     const updatedItem = Array.from(goalList.children).find((item) => item.dataset.goalId === goal.id);
